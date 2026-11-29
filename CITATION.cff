@@ -16,7 +16,7 @@ authors:
   - name: "Sakib's Sphere"
     website: "https://sakibsphere.com"
 repository-code: "https://github.com/sakibsphere/GBP-Sphere"
-url: "https://gbp-sphere.vercel.app"
+url: "https://gbpsphere.vercel.app"
 license: MIT
 version: "1.6.1"
 keywords:

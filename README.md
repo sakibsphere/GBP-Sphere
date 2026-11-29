@@ -1,6 +1,6 @@
 # GBP Sphere: Free Google Business Profile Audit Tool
 
-**[Website and 2-minute tour](https://gbp-sphere.vercel.app)** · Created by **[Nazrul Huda Sakib](https://linkedin.com/in/sakibsphere)**, published by **[Sakib's Sphere](https://sakibsphere.com)**
+**[Website and 2-minute tour](https://gbpsphere.vercel.app)** · Created by **[Nazrul Huda Sakib](https://linkedin.com/in/sakibsphere)**, published by **[Sakib's Sphere](https://sakibsphere.com)**
 
 GBP Sphere is a free, open-source Google Business Profile audit tool (the profile Google used to call Google My Business). It runs as a Chrome extension right on Google Search and Google Maps. No account, no API key, no server. A tool by [Sakib's Sphere](https://sakibsphere.com), made by [Nazrul Huda Sakib](https://linkedin.com/in/sakibsphere). Formerly called SphereGMB.
 
@@ -16,7 +16,7 @@ GBP Sphere is a free, open-source Google Business Profile audit tool (the profil
 - **Research links**, 40+ links built from the profile: review list and review request link, knowledge panel, Maps by Place ID and CID, other profiles at the same address or website, competitors; Apple Maps, Bing Maps, HERE, OpenStreetMap, Waze, Yelp, Facebook, Foursquare; Ads Transparency, Meta Ad Library, Google Trends, `site:` index counts (all, week, month, 6 months), PageSpeed, Rich Results, schema validator, robots.txt, sitemap.xml, Open Graph, WHOIS, BuiltWith, Wayback, backlinks, SSL and Safe Browsing.
 - **Categories that are real**, each category is checked against Google's current list (about 4,050). "Find more" next to the categories shows real related categories, categories that competitors you viewed also use, Google's predefined services, and a search over the whole list.
 - **Keyword finder**, Google's own search suggestions for the categories and services (plus your seeds), with the city and optional A to Z expansion; copy, CSV, or send them to the rank check.
-- **Completeness audit**, 16 weighted checks (claimed status, categories, name, address, phone, website and UTM tracking, hours and holiday hours, description, photos, posts, reviews, rating, attributes) with a 0–100 score that counts only what can be verified.
+- **Completeness audit**, 16 weighted checks (claimed status, categories, name, address, phone, website and UTM tracking, hours and holiday hours, photos, posts, reviews, rating, attributes, and the owner description) with a 0–100 score that counts only what can be verified. Google no longer shows the owner description publicly, so that check is normally "unknown" and left out of the score.
 - **Exports**, profile CSV (26 columns), review CSV (reviewer, rating, date, full text, owner reply and date, review ID), and **Export list** on Maps results (one row per business). All UTF-8 with BOM so Excel opens them correctly.
 - **Review summary**, when an export finishes: average rating, star distribution, owner-reply rate, unanswered 1–2 star reviews.
 - **Website speed**, optional mobile PageSpeed Insights check from the Dashboard (free; add your own free API key in Settings if Google's shared quota is used up).
@@ -109,7 +109,7 @@ GBP Sphere does not ship a copy of Google's category list. The first time you op
 
 ```bash
 npm install
-npm run verify            # lint + syntax/manifest check + 25 unit/DOM tests
+npm run verify            # lint + syntax/manifest check + 69 offline tests (unit, DOM, review dialog, rank runner, website check, MCP)
 npm run test:smoke        # live Google Maps check in Chromium (desktop)
 npm run test:smoke:mobile # same at 390 px
 node tests/e2e/live-interactions.js   # clicks every toolbar button on a live place
@@ -120,11 +120,13 @@ Project layout:
 ```
 manifest.json
 background/service-worker.js   profile lookups, cache, audit-tab routing
-lib/place-parser.js            preview/place JSON → profile (shared with tests)
+lib/                           shared helpers: place parser, benchmark, category tools, audit sheets, Excel writer, report links (also used by tests and mcp/)
 content/content.js             scan loop, SPA navigation, automated audit tabs
-content/modules/               Search + Maps adapters, toolbar, audits, exporters
-popup/                         on/off switch, CID decoder, cache settings
-test/                          unit + DOM integration tests, real-response fixture
+content/modules/               Search + Maps adapters, toolbar, audits, exporters, People also ask, rank-check reader
+pages/                         full profile report (report.html) and bulk rank check (rank.html)
+popup/                         on/off switch, recent reports, rank check, CID decoder, saved data and PageSpeed key settings
+mcp/                           local MCP server and HTTP API for AI assistants (core.js engine, server.js transport)
+test/                          unit, DOM, review dialog, rank runner, website check and MCP tests, real-response fixtures
 tests/e2e/                     Playwright live checks
 docs/                          roadmap, user guide, QA report
 ```
@@ -138,7 +140,7 @@ docs/                          roadmap, user guide, QA report
 
 ## Status and roadmap
 
-v1.2.0 fixed the issues that made earlier builds unreliable (review export crash, stray widgets on Maps, repeated automated downloads, running on Gmail/Docs). Google Maps is verified live on desktop and mobile; Google Search needs a manual check because Google served CAPTCHAs during automated testing. Full issue register, free API options, and planned features: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+The current release is v1.6.1: the MCP server and local HTTP API for AI assistants, the Downloads installer and fixes (see [CHANGELOG.md](CHANGELOG.md) for every release). Google Maps is verified live on desktop and mobile; Google Search needs a manual check because Google served CAPTCHAs during automated testing. Full issue register, free API options, and planned features: **[docs/ROADMAP.md](docs/ROADMAP.md)**.
 
 Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -148,7 +150,7 @@ GBP Sphere was designed and built by **[Nazrul Huda Sakib](https://linkedin.com/
 
 - Author: Nazrul Huda Sakib ([LinkedIn](https://linkedin.com/in/sakibsphere), [GitHub](https://github.com/sakibsphere))
 - Brand: Sakib's Sphere ([sakibsphere.com](https://sakibsphere.com))
-- Website: [gbp-sphere.vercel.app](https://gbp-sphere.vercel.app)
+- Website: [gbpsphere.vercel.app](https://gbpsphere.vercel.app)
 - Formerly called SphereGMB
 
 To cite it, use GitHub's **Cite this repository** button (from [CITATION.cff](CITATION.cff)).

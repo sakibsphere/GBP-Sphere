@@ -37,9 +37,16 @@ if ((Test-Path $target) -and (Get-ChildItem $target -Force | Select-Object -Firs
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("gbp-sphere-" + [guid]::NewGuid().ToString('N'))
 $zip = "$tmp.zip"
 Write-Host "Downloading GBP Sphere from github.com/$repo ..."
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-# SPHEREGMB_ZIP (a local zip) and SPHEREGMB_DIR exist only for testing the installer.
-if ($env:SPHEREGMB_ZIP) { Copy-Item $env:SPHEREGMB_ZIP $zip } else { Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing }
+# GitHub needs TLS 1.2. The setting is process-wide, so add it only for the download and put
+# the previous value back afterwards, even if the download fails.
+$previousTls = [Net.ServicePointManager]::SecurityProtocol
+try {
+  [Net.ServicePointManager]::SecurityProtocol = $previousTls -bor [Net.SecurityProtocolType]::Tls12
+  # SPHEREGMB_ZIP (a local zip) and SPHEREGMB_DIR exist only for testing the installer.
+  if ($env:SPHEREGMB_ZIP) { Copy-Item $env:SPHEREGMB_ZIP $zip } else { Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing }
+} finally {
+  [Net.ServicePointManager]::SecurityProtocol = $previousTls
+}
 
 Expand-Archive -Path $zip -DestinationPath $tmp -Force
 if (-not (Test-Path (Join-Path $tmp 'manifest.json'))) { throw 'The download does not look like the extension (no manifest.json).' }

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Safer local HTTP API.** The server now answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` on its own port (blocks DNS rebinding), every POST must be JSON, and `gbp_audit_excel` runs only from a JSON POST, never from a plain GET. Over HTTP, `output_dir` is ignored and workbooks go to `Downloads/GBP-Sphere`. If you publish the server through a tunnel, rewrite the Host header (see docs/MCP.md).
+- `output_dir` for the Excel audit must be your home folder or inside it; other folders fall back to the default and the result says so.
+- Excel audit from the MCP server: categories used by 1 or 2 named competitors now appear in the suggestions.
+- File names use your local date instead of the UTC date.
+- Links from People also ask and the media audit only open http(s) addresses.
+- The Windows installer puts PowerShell's TLS setting back after the download.
+
 ## 1.6.1, 2026-11-28
 
 No new permissions.

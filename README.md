@@ -1,5 +1,7 @@
 # GBP Sphere: Free Google Business Profile Audit Tool
 
+**[Website and 2-minute tour](https://gbp-sphere.vercel.app)** · Created by **[Nazrul Huda Sakib](https://linkedin.com/in/sakibsphere)**, published by **[Sakib's Sphere](https://sakibsphere.com)**
+
 GBP Sphere is a free, open-source Google Business Profile audit tool (the profile Google used to call Google My Business). It runs as a Chrome extension right on Google Search and Google Maps. No account, no API key, no server. A tool by [Sakib's Sphere](https://sakibsphere.com), made by [Nazrul Huda Sakib](https://linkedin.com/in/sakibsphere). Formerly called SphereGMB.
 
 ## What it does
@@ -140,8 +142,21 @@ v1.2.0 fixed the issues that made earlier builds unreliable (review export crash
 
 Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Author
+
+GBP Sphere was designed and built by **[Nazrul Huda Sakib](https://linkedin.com/in/sakibsphere)** and is published under his brand **[Sakib's Sphere](https://sakibsphere.com)**, which makes free, open-source tools. Its other project is [Account Switcher for Claude](https://claudeaccountswitcher.vercel.app), a free desktop app for using several Claude accounts on one computer.
+
+- Author: Nazrul Huda Sakib ([LinkedIn](https://linkedin.com/in/sakibsphere), [GitHub](https://github.com/sakibsphere))
+- Brand: Sakib's Sphere ([sakibsphere.com](https://sakibsphere.com))
+- Website: [gbp-sphere.vercel.app](https://gbp-sphere.vercel.app)
+- Formerly called SphereGMB
+
+To cite it, use GitHub's **Cite this repository** button (from [CITATION.cff](CITATION.cff)).
+
 ## License
 
-[MIT](LICENSE), copyright Sakib's Sphere. Some icons come from Lucide (ISC) and Feather (MIT); their notices and the data sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Copyright (c) 2026 Nazrul Huda Sakib, Sakib's Sphere. Some icons come from Lucide (ISC) and Feather (MIT); their notices and the data sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+You can use, change and redistribute GBP Sphere, including commercially, as long as the copyright notice and the license text stay with every copy or substantial part of it. If you build on it, please say so and link back here.
 
 GBP Sphere is an independent project and is not affiliated with or endorsed by Google.

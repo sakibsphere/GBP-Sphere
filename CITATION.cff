@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use or build on this software, please cite it and keep the MIT copyright notice."
+type: software
+title: "GBP Sphere: Free Google Business Profile Audit Tool"
+abstract: >-
+  Free, open-source Google Business Profile (formerly Google My Business) audit tool
+  that runs as a Chrome extension on Google Search and Google Maps: all categories,
+  full profile report, audit workbooks, competitor benchmark and a prioritised fix list,
+  with no account, API key or server. Formerly called SphereGMB.
+authors:
+  - given-names: "Nazrul Huda"
+    family-names: "Sakib"
+    alias: "sakibsphere"
+    affiliation: "Sakib's Sphere"
+    website: "https://linkedin.com/in/sakibsphere"
+  - name: "Sakib's Sphere"
+    website: "https://sakibsphere.com"
+repository-code: "https://github.com/sakibsphere/GBP-Sphere"
+url: "https://gbp-sphere.vercel.app"
+license: MIT
+version: "1.6.1"
+keywords:
+  - google-business-profile
+  - gbp-audit
+  - google-my-business
+  - local-seo
+  - chrome-extension

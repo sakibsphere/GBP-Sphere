@@ -40,8 +40,11 @@
   "bugs": {
     "url": "https://github.com/sakibsphere/GBP-Sphere/issues"
   },
-  "homepage": "https://github.com/sakibsphere/GBP-Sphere#readme",
-  "author": "Sakib's Sphere",
+  "homepage": "https://gbp-sphere.vercel.app",
+  "author": {
+    "name": "Nazrul Huda Sakib (Sakib's Sphere)",
+    "url": "https://sakibsphere.com"
+  },
   "license": "MIT",
   "type": "commonjs",
   "bin": {

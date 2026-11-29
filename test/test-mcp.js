@@ -16,7 +16,9 @@ globalThis.fetch = async (url) => {
   return { ok: true, status: 200, url: String(url), text: async () => ")]}'\n[]" };
 };
 
-const { handle, toolList } = require('../mcp/server.js');
+const http = require('http');
+const { handle, toolList, startHttp, hostAllowed } = require('../mcp/server.js');
+const core = require('../mcp/core.js');
 
 let passed = 0;
 const tests = [];
@@ -80,17 +82,87 @@ test('gbp_profile and gbp_audit: a CID is resolved through the place request', a
   assert(Array.isArray(a.fixes));
 });
 
-test('gbp_audit_excel: writes a real .xlsx (zip) into the chosen folder', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gbp-mcp-test-'));
+test('gbp_audit_excel: writes a real .xlsx (zip) into the chosen folder inside home', async () => {
+  const dir = fs.mkdtempSync(path.join(os.homedir(), '.gbp-mcp-test-'));
   try {
     const r = JSON.parse((await callText('gbp_audit_excel', { place: '1958007344816880524', audits: ['initial'], output_dir: dir })).text);
     assert(r.file.startsWith(dir) && r.file.endsWith('.xlsx'));
+    assert(!r.folderNote);
+    assert(path.basename(r.file).endsWith(`-${core.localDate()}.xlsx`));
     const bytes = fs.readFileSync(r.file);
     assert.strictEqual(bytes.slice(0, 2).toString(), 'PK');
     assert.strictEqual(r.sheets.length, 1);
     assert(r.sheets[0].pass + r.sheets[0].fail > 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('output_dir: only the home folder or below; otherwise (or over HTTP) the default folder', () => {
+  const home = os.homedir();
+  const fallback = path.join(core.downloadsFolder(), 'GBP-Sphere');
+  assert.deepStrictEqual(core.outputDirFor(''), { dir: fallback });
+  assert.strictEqual(core.outputDirFor(home).dir, home);
+  assert.strictEqual(core.outputDirFor(path.join(home, 'Reports', '2026')).dir, path.join(home, 'Reports', '2026'));
+  const outside = [path.parse(home).root, path.join(home, '..'), path.join(home, 'a', '..', '..', 'escape'), path.dirname(home) + path.sep + path.basename(home) + '-other'];
+  for (const dir of outside) {
+    const r = core.outputDirFor(dir);
+    assert.strictEqual(r.dir, fallback, dir);
+    assert(/home folder/.test(r.note), dir);
+  }
+  const overHttp = core.outputDirFor(path.join(home, 'Reports'), { allowCustom: false });
+  assert.strictEqual(overHttp.dir, fallback);
+  assert(/ignored over HTTP/.test(overHttp.note));
+  assert(core.isInside(home, path.join(home, '..x')), 'a folder named "..x" is still inside');
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(core.localDate()));
+  assert.strictEqual(core.localDate(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+});
+
+/** One raw HTTP request, so the test can send any Host header. */
+function request(port, { method = 'GET', path: p = '/', headers = {}, body = '' } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path: p, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
+test('HTTP: Host and Origin checks, file-writing tools need a JSON POST', async () => {
+  assert(hostAllowed('127.0.0.1:8765', 8765) && hostAllowed('LOCALHOST:8765', 8765) && hostAllowed('[::1]:8765', 8765));
+  assert(!hostAllowed('127.0.0.1', 8765) && !hostAllowed('evil.example:8765', 8765) && !hostAllowed('127.0.0.1:8766', 8765) && !hostAllowed('', 8765));
+
+  const server = startHttp(0);
+  await new Promise((r) => (server.listening ? r() : server.once('listening', r)));
+  const port = server.address().port;
+  const before = requests.length;
+  try {
+    assert.strictEqual((await request(port, { headers: { Host: 'rebind.example' } })).status, 403);
+    assert.strictEqual((await request(port, { headers: { Host: `rebind.example:${port}` } })).status, 403);
+    assert.strictEqual((await request(port, { headers: { Origin: 'https://evil.example' } })).status, 403);
+
+    const getExcel = await request(port, { path: `/api/gbp_audit_excel?place=1958007344816880524&output_dir=${encodeURIComponent(os.tmpdir())}` });
+    assert.strictEqual(getExcel.status, 405);
+    assert.strictEqual(getExcel.headers.allow, 'POST');
+    const plainExcel = await request(port, { method: 'POST', path: '/api/gbp_audit_excel', headers: { 'Content-Type': 'text/plain' }, body: '{"place":"1958007344816880524"}' });
+    assert.strictEqual(plainExcel.status, 415);
+    const plainMcp = await request(port, { method: 'POST', path: '/mcp', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'gbp_audit_excel', arguments: { place: '1958007344816880524' } } }) });
+    assert.strictEqual(plainMcp.status, 415);
+    assert.strictEqual(requests.length, before, 'refused requests must not reach Google');
+
+    const ok = await request(port, { path: `/api/gbp_decode_id?input=${encodeURIComponent('https://maps.google.com/?cid=1958007344816880524')}`, headers: { Host: `localhost:${port}` } });
+    assert.strictEqual(ok.status, 200);
+    assert.strictEqual(JSON.parse(ok.text).cid, '1958007344816880524');
+    const mcp = await request(port, { method: 'POST', path: '/mcp', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping' }) });
+    assert.strictEqual(mcp.status, 200);
+    const list = JSON.parse((await request(port)).text);
+    assert.deepStrictEqual(list.tools.find((t) => t.name === 'gbp_audit_excel').methods, ['POST']);
+  } finally {
+    await new Promise((r) => server.close(r));
   }
 });
 

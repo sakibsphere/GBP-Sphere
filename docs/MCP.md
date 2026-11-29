@@ -100,7 +100,7 @@ command = "npx"
 args = ["-y", "-p", "github:sakibsphere/GBP-Sphere", "gbp-sphere-mcp"]
 ```
 
-The ChatGPT website and desktop app only connect to MCP servers on the internet, not to programs on your computer. To use it there, run the HTTP mode below and publish it through a tunnel you control (for example Cloudflare Tunnel or ngrok), then add the public `/mcp` address as a connector in ChatGPT's developer mode. Anyone with that address can use your server while the tunnel is open, so close it when you are done.
+The ChatGPT website and desktop app only connect to MCP servers on the internet, not to programs on your computer. To use it there, run the HTTP mode below and publish it through a tunnel you control (for example Cloudflare Tunnel or ngrok), then add the public `/mcp` address as a connector in ChatGPT's developer mode. The server only answers requests addressed to `127.0.0.1:<port>`, so tell the tunnel to rewrite the `Host` header (ngrok: `ngrok http 8765 --host-header=rewrite`; Cloudflare: `cloudflared tunnel --url http://127.0.0.1:8765 --http-host-header 127.0.0.1:8765`). Anyone with that address can use your server while the tunnel is open, so close it when you are done.
 
 ### Cursor, Windsurf, VS Code (Copilot), Gemini CLI, LM Studio and others
 
@@ -113,11 +113,19 @@ npx -y -p github:sakibsphere/GBP-Sphere gbp-sphere-mcp --http 8765
 ```
 
 - `http://127.0.0.1:8765/` lists the tools and their parameters.
-- `GET /api/<tool>?param=value` or `POST /api/<tool>` with a JSON body runs a tool and returns JSON, for example `http://127.0.0.1:8765/api/gbp_audit?place=Peter%20Luger%20Steak%20House%20Brooklyn`.
+- `GET /api/<tool>?param=value` or `POST /api/<tool>` with a JSON body runs a tool and returns JSON, for example `http://127.0.0.1:8765/api/gbp_audit?place=<business name> <city>` (URL-encode the spaces).
+- `gbp_audit_excel` saves a file, so it runs only from `POST /api/gbp_audit_excel` with `Content-Type: application/json`; a `GET` gets "405". Over HTTP it always saves to the default `Downloads/GBP-Sphere` folder and ignores `output_dir`.
 - `POST /mcp` is the same MCP server over HTTP (JSON responses), for clients that connect by URL.
 - `/openapi.json` describes the API for tools that import OpenAPI.
 
-It listens on 127.0.0.1 only and refuses requests that come from web pages, so a site you visit cannot use it.
+How it keeps web pages out:
+
+- It listens on 127.0.0.1 only, so other computers on the network cannot reach it.
+- It answers only requests addressed to `127.0.0.1`, `localhost` or `[::1]` on its own port (the `Host` header), so a website cannot reach it through a DNS trick ("DNS rebinding"). Anything else gets "403".
+- It refuses requests that carry another site's `Origin` header.
+- Every `POST` must have `Content-Type: application/json`. A web page can only send that after the browser asks the server first, and this server never says yes, so a page cannot make it save a file.
+
+A site you visit can still make the browser send a plain `GET` to a read-only tool (it cannot read the answer); at most that runs a lookup on Google from your computer.
 
 ## Try it
 
@@ -139,4 +147,4 @@ Ask your assistant something like "Audit Peter Luger Steak House in Brooklyn and
 - Rankings depend on where the searcher stands. Competitor and rank tools search from the business's own address, the way the extension's report page does.
 - Google no longer shows owner descriptions publicly, so that check is "unknown" and does not cost points.
 - Website checks (LocalBusiness markup, lead form) and the review, photo and post exports need a real browser page, so they stay in the extension.
-- Excel files are saved to `Downloads/GBP-Sphere/` unless the assistant passes another folder.
+- Excel files are saved to `Downloads/GBP-Sphere/` unless the assistant passes another folder (`output_dir`). That folder must be your home folder or inside it; anything else falls back to `Downloads/GBP-Sphere/` and the result says so.

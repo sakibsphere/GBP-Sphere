@@ -7,8 +7,11 @@
  *   node mcp/server.js --http [port]   MCP over HTTP at http://127.0.0.1:<port>/mcp plus a
  *                                      plain JSON API at /api/<tool> (default port 8765)
  *
- * The HTTP server listens on 127.0.0.1 only and refuses requests from web pages (Origin
- * check), so a website you visit cannot use it.
+ * The HTTP server listens on 127.0.0.1 only. It answers only requests addressed to
+ * 127.0.0.1, localhost or [::1] on its own port (Host check, against DNS rebinding), refuses
+ * requests that carry a web page's Origin, and runs tools that write files only from a POST
+ * with a JSON body, which a web page cannot send to it without the browser asking first. Over
+ * HTTP, output_dir is ignored: workbooks always go to the default folder.
  */
 
 'use strict';
@@ -36,9 +39,9 @@ function toolList() {
   }));
 }
 
-async function runTool(name, args) {
+async function runTool(name, args, ctx) {
   try {
-    const result = await core.callTool(name, args);
+    const result = await core.callTool(name, args, ctx);
     return { content: [{ type: 'text', text: JSON.stringify(result, null, 1) }] };
   } catch (err) {
     const msg = err instanceof core.ToolError ? err.message : `Something went wrong: ${err && err.message}`;
@@ -47,8 +50,11 @@ async function runTool(name, args) {
   }
 }
 
-/** Handles one JSON-RPC message. Returns the response object, or null for notifications. */
-async function handle(msg) {
+/**
+ * Handles one JSON-RPC message. Returns the response object, or null for notifications.
+ * ctx is passed to core.callTool (the HTTP transport sets allowOutputDir: false).
+ */
+async function handle(msg, ctx = {}) {
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
     return { jsonrpc: '2.0', id: msg && msg.id !== undefined ? msg.id : null, error: { code: -32600, message: 'Invalid request' } };
   }
@@ -73,7 +79,7 @@ async function handle(msg) {
       return reply({ tools: toolList() });
     case 'tools/call': {
       if (!core.TOOLS.some((t) => t.name === params.name)) return fail(-32602, `Unknown tool: ${params.name}`);
-      return reply(await runTool(params.name, params.arguments || {}));
+      return reply(await runTool(params.name, params.arguments || {}, ctx));
     }
     case 'resources/list':
       return reply({ resources: [] });
@@ -102,7 +108,7 @@ function startStdio() {
       return;
     }
     const batch = Array.isArray(msg) ? msg : [msg];
-    const out = (await Promise.all(batch.map(handle))).filter(Boolean);
+    const out = (await Promise.all(batch.map((m) => handle(m)))).filter(Boolean);
     if (out.length) send(Array.isArray(msg) ? out : out[0]);
   };
   process.stdin.setEncoding('utf8');
@@ -122,6 +128,18 @@ function startStdio() {
 // ---------------------------------------------------------------- HTTP transport
 
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const HTTP_CTX = { allowOutputDir: false };
+
+/** The Host header must name this computer on our port; anything else may be DNS rebinding. */
+function hostAllowed(host, port) {
+  const h = String(host || '').toLowerCase();
+  return h === `127.0.0.1:${port}` || h === `localhost:${port}` || h === `[::1]:${port}`;
+}
+
+/** True for Content-Type: application/json (with or without a charset). */
+function isJson(req) {
+  return String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase() === 'application/json';
+}
 
 function json(res, status, body, extra = {}) {
   const text = JSON.stringify(body, null, 1);
@@ -176,10 +194,15 @@ function openApi(port) {
 
 function startHttp(port) {
   const server = http.createServer(async (req, res) => {
+    // With port 0 the system picks one; the Host check needs the real port.
+    const actualPort = (server.address() && server.address().port) || port;
+    if (!hostAllowed(req.headers.host, actualPort)) return json(res, 403, { error: `Use http://127.0.0.1:${actualPort}/ (unexpected Host header).` });
     // Browsers send Origin on cross-site requests: refuse anything that is not this computer.
     const origin = req.headers.origin;
     if (origin && !LOCAL_ORIGIN.test(origin)) return json(res, 403, { error: 'Requests from web pages are not allowed.' });
-    const url = new URL(req.url, `http://127.0.0.1:${port}`);
+    // A POST without a JSON content type is what a web form or a no-cors fetch can send.
+    if (req.method === 'POST' && !isJson(req)) return json(res, 415, { error: 'POST bodies must be JSON with Content-Type: application/json.' });
+    const url = new URL(req.url, `http://127.0.0.1:${actualPort}`);
     try {
       if (url.pathname === '/mcp') {
         if (req.method === 'GET') return json(res, 405, { error: 'This server answers POST requests with JSON (no event stream).' }, { Allow: 'POST' });
@@ -188,33 +211,35 @@ function startHttp(port) {
         let msg;
         try { msg = JSON.parse(await readBody(req)); } catch (e) { return json(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
         const batch = Array.isArray(msg) ? msg : [msg];
-        const out = (await Promise.all(batch.map(handle))).filter(Boolean);
+        const out = (await Promise.all(batch.map((m) => handle(m, HTTP_CTX)))).filter(Boolean);
         if (!out.length) { res.writeHead(202); return res.end(); }
         return json(res, 200, Array.isArray(msg) ? out : out[0]);
       }
       if (url.pathname === '/' || url.pathname === '/api') {
         return json(res, 200, {
           name: 'GBP Sphere local API', version: core.VERSION,
-          mcp: `http://127.0.0.1:${port}/mcp`, openapi: `http://127.0.0.1:${port}/openapi.json`,
-          tools: core.TOOLS.map((t) => ({ name: t.name, endpoint: `/api/${t.name}`, description: t.description, params: t.inputSchema.properties, required: t.inputSchema.required || [] })),
-          example: `http://127.0.0.1:${port}/api/gbp_audit?place=${encodeURIComponent('Tacombi Flatiron New York')}`
+          mcp: `http://127.0.0.1:${actualPort}/mcp`, openapi: `http://127.0.0.1:${actualPort}/openapi.json`,
+          tools: core.TOOLS.map((t) => ({ name: t.name, endpoint: `/api/${t.name}`, methods: t.writes ? ['POST'] : ['GET', 'POST'], description: t.description, params: t.inputSchema.properties, required: t.inputSchema.required || [] })),
+          example: `http://127.0.0.1:${actualPort}/api/gbp_audit?place=${encodeURIComponent('<business name> <city>')}`
         });
       }
-      if (url.pathname === '/openapi.json') return json(res, 200, openApi(port));
+      if (url.pathname === '/openapi.json') return json(res, 200, openApi(actualPort));
       const m = url.pathname.match(/^\/api\/([a-z_]+)$/);
       if (m) {
         const tool = core.TOOLS.find((t) => t.name === m[1]);
         if (!tool) return json(res, 404, { error: `Unknown tool: ${m[1]}` });
+        const allow = tool.writes ? 'POST' : 'GET, POST';
         let args;
         if (req.method === 'POST') {
           try { args = JSON.parse((await readBody(req)) || '{}'); } catch (e) { return json(res, 400, { error: 'The body must be JSON.' }); }
-        } else if (req.method === 'GET') {
+        } else if (req.method === 'GET' && !tool.writes) {
           args = argsFromQuery(tool, url.searchParams);
         } else {
-          return json(res, 405, { error: 'Use GET or POST' }, { Allow: 'GET, POST' });
+          const why = tool.writes ? `${tool.name} saves a file, so it runs only from a POST with a JSON body.` : 'Use GET or POST';
+          return json(res, 405, { error: why }, { Allow: allow });
         }
         try {
-          return json(res, 200, await core.callTool(tool.name, args));
+          return json(res, 200, await core.callTool(tool.name, args, HTTP_CTX));
         } catch (err) {
           const known = err instanceof core.ToolError;
           if (!known) process.stderr.write(`[gbp-sphere] ${tool.name} failed: ${err && err.stack}\n`);
@@ -228,7 +253,7 @@ function startHttp(port) {
     }
   });
   server.listen(port, '127.0.0.1', () => {
-    process.stderr.write(`[gbp-sphere] v${core.VERSION} listening on http://127.0.0.1:${port}  (MCP: /mcp, API: /api/<tool>, list: /)\n`);
+    process.stderr.write(`[gbp-sphere] v${core.VERSION} listening on http://127.0.0.1:${server.address().port}  (MCP: /mcp, API: /api/<tool>, list: /)\n`);
   });
   return server;
 }
@@ -246,4 +271,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { handle, startHttp, toolList };
+module.exports = { handle, startHttp, toolList, hostAllowed };

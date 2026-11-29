@@ -107,7 +107,7 @@ function getProfile(featureId) {
 /**
  * Google Maps search. With a point it ranks results as Maps does for someone standing there;
  * without one it searches the whole map, which works when the query names a place
- * ("dentist in Austin TX", "Joe's Pizza Broadway New York").
+ * ("dentist in Austin TX", "<business name> <city>").
  */
 function searchMaps(query, { lat = null, lng = null, spanMeters = 8000 } = {}) {
   const q = String(query || '').trim().slice(0, 150);
@@ -140,7 +140,7 @@ async function resolveShortLink(url) {
 
 /**
  * Turns anything that names a business into its full profile: a Google Maps link, a share
- * link, a link with cid=, a CID, a feature ID, or plain words ("Tacombi Flatiron New York").
+ * link, a link with cid=, a CID, a feature ID, or plain words ("<business name> <city>").
  * Plain words take the first Google Maps result and list the next ones as alternatives.
  */
 async function resolvePlace(input) {
@@ -413,7 +413,48 @@ function slug(v) {
   return String(v || 'business').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_-]+/g, '-').slice(0, 60) || 'business';
 }
 
-async function toolExcel({ place, keyword = '', competitors = [], audits = ['initial', 'competitor', 'services'], output_dir = '' }) {
+/** Today's date on this computer as YYYY-MM-DD, for file names (not the UTC date). */
+function localDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** True when target is folder itself or somewhere below it (no ".." escape, same drive). */
+function isInside(folder, target) {
+  const rel = path.relative(path.resolve(folder), path.resolve(target));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+/**
+ * Where gbp_audit_excel saves. A custom folder must be the home folder or inside it; anything
+ * else, or a folder asked for when custom folders are off (the HTTP API), falls back to the
+ * default Downloads/GBP-Sphere folder and says so in the note.
+ */
+function outputDirFor(requested, { allowCustom = true } = {}) {
+  const fallback = path.join(downloadsFolder(), 'GBP-Sphere');
+  const asked = String(requested || '').trim();
+  if (!asked) return { dir: fallback };
+  if (!allowCustom) return { dir: fallback, note: `output_dir is ignored over HTTP; saved to the default folder (${fallback}).` };
+  const dir = path.resolve(asked);
+  const home = os.homedir();
+  if (isInside(home, dir)) return { dir };
+  return { dir: fallback, note: `output_dir must be your home folder (${home}) or a folder inside it; saved to the default folder (${fallback}) instead.` };
+}
+
+/** Categories the given competitors use that the business does not, most used first. */
+function categoriesMissingFrom(profile, comps) {
+  const key = (c) => String(c || '').toLowerCase().trim();
+  const own = new Set((profile.categories || []).map(key));
+  const counts = new Map();
+  for (const p of comps) {
+    if (Benchmark.sameBusiness(p, profile)) continue;
+    for (const c of new Set(p.categories || [])) {
+      if (c && !own.has(key(c))) counts.set(c, (counts.get(c) || 0) + 1);
+    }
+  }
+  return Array.from(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c);
+}
+
+async function toolExcel({ place, keyword = '', competitors = [], audits = ['initial', 'competitor', 'services'], output_dir = '' }, opts = {}) {
   const selected = (Array.isArray(audits) && audits.length ? audits : ['initial', 'competitor', 'services'])
     .filter((a) => ['initial', 'competitor', 'services'].includes(a));
   if (!selected.length) throw new ToolError('audits can be "initial", "competitor" and/or "services".');
@@ -443,8 +484,10 @@ async function toolExcel({ place, keyword = '', competitors = [], audits = ['ini
     suggestions = Categories.relatedCategories(lib, profile.categories || [], { limit: 8 }).map((r) => r.name);
   } catch (e) { /* offline: the Service List shows the categories only */ }
   if (comps.length) {
-    const bench = Benchmark.benchmark(profile, comps.length >= 3 ? comps : [], { keyword: kw });
-    if (bench) suggestions = [...new Set([...bench.missingCategories.map((c) => c.name), ...suggestions])];
+    // The benchmark needs 3 competitors; with 1 or 2 named ones, use their categories directly.
+    const bench = Benchmark.benchmark(profile, comps, { keyword: kw });
+    const fromCompetitors = bench ? bench.missingCategories.map((c) => c.name) : categoriesMissingFrom(profile, comps);
+    suggestions = [...new Set([...fromCompetitors, ...suggestions])];
   }
 
   const list = Sheets.buildAudits({
@@ -453,13 +496,14 @@ async function toolExcel({ place, keyword = '', competitors = [], audits = ['ini
     now: Math.floor(Date.now() / 1000)
   }, selected);
 
-  const dir = output_dir ? path.resolve(String(output_dir)) : path.join(downloadsFolder(), 'GBP-Sphere');
-  fs.mkdirSync(dir, { recursive: true });
-  const file = path.join(dir, `gbp-audit-${slug(profile.name)}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const out = outputDirFor(output_dir, { allowCustom: opts.allowOutputDir !== false });
+  fs.mkdirSync(out.dir, { recursive: true });
+  const file = path.join(out.dir, `gbp-audit-${slug(profile.name)}-${localDate()}.xlsx`);
   fs.writeFileSync(file, Buffer.from(Xlsx.buildXlsx(list.map((a) => a.sheet))));
 
   return {
     file,
+    ...(out.note ? { folderNote: out.note } : {}),
     business: summary(profile),
     competitors: comps.map(summary),
     sheets: list.map((a) => {
@@ -482,7 +526,7 @@ function clamp(n, lo, hi) {
 
 // ---------------------------------------------------------------- tool catalogue
 
-const PLACE = { type: 'string', description: 'The business: a Google Maps link (address bar or maps.app.goo.gl share link), a link with cid=, a CID, a feature ID (0x…:0x…), or its name and city ("Tacombi Flatiron New York").' };
+const PLACE = { type: 'string', description: 'The business: a Google Maps link (address bar or maps.app.goo.gl share link), a link with cid=, a CID, a feature ID (0x…:0x…), or its name and city ("<business name> <city>").' };
 
 const TOOLS = [
   {
@@ -556,7 +600,7 @@ const TOOLS = [
       keyword: { type: 'string', description: 'Search used to find competitors. Defaults to the primary category.' },
       competitors: { type: 'array', items: { type: 'string' }, maxItems: 3, description: 'Optional competitors (links, CIDs or names) instead of the top Maps results.' },
       audits: { type: 'array', items: { type: 'string', enum: ['initial', 'competitor', 'services'] } },
-      output_dir: { type: 'string', description: 'Optional folder to save into.' }
+      output_dir: { type: 'string', description: 'Optional folder to save into: your home folder or a folder inside it. Other folders, and any folder sent over the HTTP API, fall back to the default.' }
     }, required: ['place'] },
     run: toolExcel,
     writes: true
@@ -577,14 +621,18 @@ const TOOLS = [
   }
 ];
 
-async function callTool(name, args = {}) {
+/**
+ * Runs one tool. opts.allowOutputDir: false (set by the HTTP transport) makes tools that write
+ * files ignore any folder in the arguments and save to the default folder.
+ */
+async function callTool(name, args = {}, opts = {}) {
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) throw new ToolError(`Unknown tool: ${name}`);
   const input = args && typeof args === 'object' ? args : {};
   for (const req of tool.inputSchema.required || []) {
     if (input[req] === undefined || input[req] === null || input[req] === '') throw new ToolError(`Missing "${req}".`);
   }
-  return tool.run(input);
+  return tool.run(input, opts && typeof opts === 'object' ? opts : {});
 }
 
-module.exports = { VERSION, TOOLS, callTool, ToolError, resolvePlace, getProfile, searchMaps, auditEngine, downloadsFolder, _cache: cache };
+module.exports = { VERSION, TOOLS, callTool, ToolError, resolvePlace, getProfile, searchMaps, auditEngine, downloadsFolder, outputDirFor, isInside, localDate, _cache: cache };

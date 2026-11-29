@@ -285,7 +285,7 @@ window.SphereGmb = window.SphereGmb || {};
         <div class="sgmb-modal-section">
           <h3 class="sgmb-section-title">Photos (${r.photos.length})</h3>
           <div class="sgmb-media-grid">
-            ${r.photos.slice(0, 60).map((p, i) => `<a href="${esc(p.url)}" target="_blank" rel="noopener" data-dl="${i}" title="Open original"><img src="${esc(p.thumb)}" alt="" loading="lazy"></a>`).join('')}
+            ${r.photos.slice(0, 60).map((p, i) => `<a href="${esc(ns.utils.safeUrl(p.url))}" target="_blank" rel="noopener" data-dl="${i}" title="Open original"><img src="${esc(p.thumb)}" alt="" loading="lazy"></a>`).join('')}
           </div>
           ${r.photos.length > 60 ? `<p class="sgmb-section-desc" style="margin-top:8px">Showing 60 of ${r.photos.length}. "Download photos" saves all of them.</p>` : ''}
         </div>

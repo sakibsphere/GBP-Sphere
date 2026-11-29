@@ -246,7 +246,7 @@ window.SphereGmb = window.SphereGmb || {};
       const head = ['Date', 'Date (as shown)', 'Words', 'Characters', 'Reading ease', 'Button', 'Link', 'Images', 'Mentions service', 'Mentions city', 'Issues', 'Text'];
       const q = (v) => `"${ns.utils.csvSafe(v).replace(/"/g, '""')}"`;
       const rows = [head.map(q).join(',')].concat(r.posts.map((p) => [p.date, p.dateText, p.words, p.chars, p.readingEase, p.cta, p.link, p.images, p.mentionsCategory ? 'yes' : 'no', p.mentionsCity ? 'yes' : 'no', p.issues.join('; '), p.text].map(q).join(',')));
-      const file = `posts-${ns.utils.slug(data.name, 'business')}-${new Date().toISOString().slice(0, 10)}.csv`;
+      const file = `posts-${ns.utils.slug(data.name, 'business')}-${ns.utils.localDate()}.csv`;
       ns.utils.downloadFile(file, String.fromCharCode(0xfeff) + rows.join('\r\n'));
       ns.reviewScraper.notify(`Saved ${r.posts.length} posts`, file);
     },

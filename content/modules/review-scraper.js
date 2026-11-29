@@ -610,7 +610,7 @@ window.SphereGmb = window.SphereGmb || {};
         this.scheduleHide(5000);
         return;
       }
-      const filename = `reviews-${ns.utils.slug(businessName, 'business')}-${new Date().toISOString().slice(0, 10)}.csv`;
+      const filename = `reviews-${ns.utils.slug(businessName, 'business')}-${ns.utils.localDate()}.csv`;
       ns.utils.downloadFile(filename, this.reviewsToCsv(businessName, reviews));
       this.showSummary(filename, this.summarizeReviews(reviews));
     },

@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const { ICONS, esc, safeUrl, fmt, copyText, downloadText, toCsv, slug, sleep } = SgmbPage;
+  const { ICONS, esc, safeUrl, fmt, copyText, downloadText, toCsv, slug, localDate, sleep } = SgmbPage;
   const CT = SphereGmbCategoryTools;
   const STATUS_LABEL = { pass: 'Pass', warn: 'Improve', fail: 'Missing', unknown: 'Not checked' };
   const STATUS_ICON = { pass: ICONS.check, warn: ICONS.alert, fail: ICONS.cross, unknown: ICONS.minus };
@@ -527,7 +527,7 @@
   }
 
   function auditFileBase() {
-    return `gbp-audit-${slug(lastAudits.business.name)}-${new Date().toISOString().slice(0, 10)}`;
+    return `gbp-audit-${slug(lastAudits.business.name)}-${localDate()}`;
   }
 
   function downloadAuditXlsx() {

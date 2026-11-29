@@ -82,7 +82,7 @@ window.SphereGmb = window.SphereGmb || {};
     const organic = rows.filter((r) => !r.sponsored);
     const byCid = organic.find((r) => cid && r.cid === cid);
     if (byCid) return byCid;
-    // Chains share a name ("Tacombi" has several branches). When the row shows an address or
+    // Chains share a name (one brand, several branches). When the row shows an address or
     // phone, it must agree with the target's; rows without either are accepted on the name.
     const street = normName(target.street);
     const phone = String(target.phone || '').replace(/\D+/g, '');

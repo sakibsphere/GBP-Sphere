@@ -335,12 +335,12 @@ window.SphereGmb = window.SphereGmb || {};
               <div class="sgmb-qa-item">
                 <div class="sgmb-qa-q">${esc(it.question)} <span class="sgmb-qa-level">L${it.level || 1}</span></div>
                 ${it.answer ? `<div class="sgmb-qa-a">${esc(it.answer)}</div>` : ''}
-                ${it.sourceUrl ? `<div class="sgmb-qa-src"><a href="${esc(it.sourceUrl)}" target="_blank" rel="noopener">${esc(it.sourceTitle || it.domain)}</a></div>` : ''}
+                ${ns.utils.safeUrl(it.sourceUrl) ? `<div class="sgmb-qa-src"><a href="${esc(ns.utils.safeUrl(it.sourceUrl))}" target="_blank" rel="noopener">${esc(it.sourceTitle || it.domain)}</a></div>` : ''}
               </div>`).join('')}
           </div>`).join('')}
         ${x.autocomplete.length ? `<div class="sgmb-modal-section"><h3 class="sgmb-section-title">Autocomplete (${x.autocomplete.length})</h3><div class="sgmb-chip-cloud">${x.autocomplete.map((a) => `<span class="sgmb-chip">${esc(a.suggestion)}</span>`).join('')}</div></div>` : ''}
         ${x.related.length ? `<div class="sgmb-modal-section"><h3 class="sgmb-section-title">Related searches (${x.related.length})</h3><div class="sgmb-chip-cloud">${x.related.map((r) => `<span class="sgmb-chip">${esc(r)}</span>`).join('')}</div></div>` : ''}
-        ${x.organic.length ? `<div class="sgmb-modal-section"><h3 class="sgmb-section-title">Organic results (${x.organic.length})</h3><table class="sgmb-table"><tbody>${x.organic.map((r) => `<tr><td>${r.position}</td><td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a><div class="sgmb-list-hint">${esc(r.domain)}</div></td></tr>`).join('')}</tbody></table></div>` : ''}
+        ${x.organic.length ? `<div class="sgmb-modal-section"><h3 class="sgmb-section-title">Organic results (${x.organic.length})</h3><table class="sgmb-table"><tbody>${x.organic.map((r) => `<tr><td>${r.position}</td><td>${ns.utils.safeUrl(r.url) ? `<a href="${esc(ns.utils.safeUrl(r.url))}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}<div class="sgmb-list-hint">${esc(r.domain)}</div></td></tr>`).join('')}</tbody></table></div>` : ''}
         ${x.ads.length ? `<div class="sgmb-modal-section"><h3 class="sgmb-section-title">Ads (${x.ads.length})</h3><table class="sgmb-table"><tbody>${x.ads.map((r) => `<tr><td>${esc(r.title)}<div class="sgmb-list-hint">${esc(r.domain)}</div></td></tr>`).join('')}</tbody></table></div>` : ''}`;
 
       footer.innerHTML = `
@@ -368,7 +368,7 @@ window.SphereGmb = window.SphereGmb || {};
 
     exportCsv() {
       const query = new URLSearchParams(window.location.search).get('q') || 'search';
-      const file = `people-also-ask-${ns.utils.slug(query, 'search')}-${new Date().toISOString().slice(0, 10)}.csv`;
+      const file = `people-also-ask-${ns.utils.slug(query, 'search')}-${ns.utils.localDate()}.csv`;
       ns.utils.downloadFile(file, this.toCsv(this.items || [], this.extras));
       ns.reviewScraper?.notify(`Saved ${(this.items || []).length} questions`, file);
     },

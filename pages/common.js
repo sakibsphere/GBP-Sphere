@@ -100,6 +100,11 @@
     return s || fallback;
   }
 
+  /** Today's date on this computer as YYYY-MM-DD, for file names (not the UTC date). */
+  function localDate(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   async function storageGet(keys) {
     return chrome.storage.local.get(keys);
   }
@@ -181,5 +186,5 @@
     return select;
   }
 
-  root.SgmbPage = { ICONS, esc, safeUrl, fmt, copyText, downloadText, toCsv, slug, storageGet, loadCategoryLibrary, cachedProfiles, suggest, sleep, wireTabs, CATEGORY_SOURCES };
+  root.SgmbPage = { ICONS, esc, safeUrl, fmt, copyText, downloadText, toCsv, slug, localDate, storageGet, loadCategoryLibrary, cachedProfiles, suggest, sleep, wireTabs, CATEGORY_SOURCES };
 })(globalThis);

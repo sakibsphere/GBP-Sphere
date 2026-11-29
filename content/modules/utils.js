@@ -188,6 +188,11 @@ window.SphereGmb = window.SphereGmb || {};
       return s || fallback;
     },
 
+    /** Today's date on this computer as YYYY-MM-DD, for file names (not the UTC date). */
+    localDate(d = new Date()) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+
     /**
      * Makes an open drawer behave like a proper modal dialog: focus moves inside, Tab and
      * Shift+Tab stay inside, Escape closes, and focus returns to whatever opened it.

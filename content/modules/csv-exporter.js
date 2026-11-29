@@ -56,7 +56,7 @@ window.SphereGmb = window.SphereGmb || {};
     /** One CSV with a row per business (Maps results list export). */
     exportList(rows, label) {
       if (!rows || rows.length === 0) return;
-      const filename = `${ns.utils.slug(label, 'maps-results')}-${rows.length}-businesses-${new Date().toISOString().slice(0, 10)}.csv`;
+      const filename = `${ns.utils.slug(label, 'maps-results')}-${rows.length}-businesses-${ns.utils.localDate()}.csv`;
       ns.utils.downloadFile(filename, toCsv(rows));
       ns.utils.log(`Exported ${rows.length} businesses to ${filename}`);
       ns.reviewScraper?.notify(`Saved ${rows.length} businesses`, filename);
@@ -65,7 +65,7 @@ window.SphereGmb = window.SphereGmb || {};
 
     exportBusinessProfile(data) {
       if (!data) return;
-      const filename = `${ns.utils.slug(data.name, 'gbp-profile')}-profile-${new Date().toISOString().slice(0, 10)}.csv`;
+      const filename = `${ns.utils.slug(data.name, 'gbp-profile')}-profile-${ns.utils.localDate()}.csv`;
       ns.utils.downloadFile(filename, toCsv([data]));
       ns.reviewScraper?.notify('Profile saved as CSV', filename);
       ns.utils.log('Exported profile CSV for:', data.name);

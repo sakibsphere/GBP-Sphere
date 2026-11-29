@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const { ICONS, esc, copyText, downloadText, toCsv, slug, sleep } = SgmbPage;
+  const { ICONS, esc, copyText, downloadText, toCsv, slug, localDate, sleep } = SgmbPage;
   const CT = SphereGmbCategoryTools;
   const MAX_KEYWORDS = 30;
   const RESULT_TIMEOUT_MS = 30000;
@@ -272,7 +272,7 @@
       updatePreview();
     } else if (act === 'copy') {
       copyText(results.filter((r) => r.done).map((r) => `${r.keyword}\t${r.localRank || 'not found'}`).join('\n'), el);
-    } else if (act === 'csv') downloadText(`rank-check-${slug(business.name || business.cid)}-${new Date().toISOString().slice(0, 10)}.csv`, resultsCsv());
+    } else if (act === 'csv') downloadText(`rank-check-${slug(business.name || business.cid)}-${localDate()}.csv`, resultsCsv());
   });
   ['kw', 'loc', 'use-loc'].forEach((id) => $(id).addEventListener('input', updatePreview));
   $('use-loc').addEventListener('change', updatePreview);

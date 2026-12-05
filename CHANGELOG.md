@@ -93,7 +93,7 @@ One extension for the whole GBP audit: a full report page, real Google categorie
 
 ## 1.3.1, 2026-11-24
 
-UI and code checked item by item against 18 public UI/UX and "vibe-coded app" checklists; results in `docs/UI_CHECKLIST_AUDIT.md`. axe-core reports 0 violations in light and dark at 1366, 390 and 320 px.
+UI and code checked item by item against 18 public UI/UX and "vibe-coded app" checklists; results in `docs/archive/UI_CHECKLIST_AUDIT.md`. axe-core reports 0 violations in light and dark at 1366, 390 and 320 px.
 
 - Drawers behave as real dialogs: focus moves in, Tab stays inside, Escape closes, focus returns to the button that opened them.
 - Dashboard and popup tabs follow the WAI-ARIA tabs pattern (selected state, arrow keys).

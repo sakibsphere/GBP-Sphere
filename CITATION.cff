@@ -19,6 +19,7 @@ repository-code: "https://github.com/sakibsphere/GBP-Sphere"
 url: "https://gbpsphere.vercel.app"
 license: MIT
 version: "1.6.1"
+date-released: "2026-11-28"
 keywords:
   - google-business-profile
   - gbp-audit

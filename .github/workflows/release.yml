@@ -37,10 +37,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The notes are the CHANGELOG section for this exact version ("## 1.6.2" or "## 1.6.2 (date)"),
+          # The notes are the CHANGELOG section for this exact version ("## 1.6.2" or "## 1.6.2, date"),
           # never whatever section happens to be first (such as "## Unreleased").
           v="${GITHUB_REF_NAME#v}"
-          notes=$(awk -v v="$v" '$0 ~ "^## "v"( |$)" {f=1; next} /^## /{f=0} f' CHANGELOG.md)
+          notes=$(awk -v v="$v" '$0 ~ "^## "v"([ ,]|$)" {f=1; next} /^## /{f=0} f' CHANGELOG.md)
           if [ -z "$(echo "$notes" | tr -d '[:space:]')" ]; then echo "CHANGELOG.md has no '## $v' section"; exit 1; fi
           # Re-pushing a tag refreshes the existing release instead of failing.
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
